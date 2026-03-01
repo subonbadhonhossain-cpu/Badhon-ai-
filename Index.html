@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal AI Chat</title>
+    <style>
+        /* --- 1. CSS Variables & Theme (UX Architecture) --- */
+        :root {
+            --bg-base: #131314;
+            --bg-surface: #1e1f20;
+            --bg-surface-hover: #282a2c;
+            --text-primary: #e3e3e3;
+            --text-secondary: #c4c7c5;
+            --accent-color: #a8c7fa;
+            --border-color: #444746;
+            --border-radius-lg: 24px;
+            --border-radius-sm: 8px;
+            --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --transition-speed: 0.2s;
+        }
+
+        /* --- 2. CSS Reset & Base Styles --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* --- 3. Layout: Sidebar & Main Content --- */
+        .sidebar {
+            width: 260px;
+            background-color: var(--bg-surface);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            transition: transform var(--transition-speed) ease;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            color: var(--text-primary);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .history-list {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .history-item {
+            padding: 10px 12px;
+            border-radius: var(--border-radius-sm);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: background var(--transition-speed);
+        }
+
+        .history-item:hover {
+            background-color: var(--bg-surface-hover);
+        }
+
+        .main-content {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* --- 4. Chat Feed --- */
+        .chat-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+            scroll-behavior: smooth;
+        }
+
+        .message-row {
+            display: flex;
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .message-row.user {
+            justify-content: flex-end;
+        }
+
+        .message-row.ai {
+            justify-content: flex-start;
+        }
+
+        .message-bubble {
+            max-width: 80%;
+            padding: 14px 20px;
+            font-size: 1rem;
+            line-height: 1.6;
+            word-wrap: break-word;
+        }
+
+        .message-row.user .message-bubble {
+            background-color: var(--bg-surface);
+            border-radius: 20px 20px 4px 20px;
+        }
+
+        .message-row.ai .message-bubble {
+            background-color: transparent;
+            border-radius: 4px 20px 20px 20px;
+        }
+
+        .avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 16px;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .ai .avatar {
+            background-color: var(--accent-color);
+            color: var(--bg-base);
+        }
+
+        /* --- 5. Input Area --- */
+        .input-wrapper {
+            max-width: 800px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+        }
+
+        .input-container {
+            background-color: var(--bg-surface);
+            border-radius: var(--border-radius-lg);
+            border: 1px solid var(--border-color);
+            padding: 12px 16px;
+            display: flex;
+            align-items: flex-end;
+            gap: 12px;
+            transition: border-color var(--transition-speed);
+        }
+
+        .input-container:focus-within {
+            border-color: var(--accent-color);
+        }
+
+        textarea {
+            flex-grow: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 1rem;
+            line-height: 1.5;
+            resize: none;
+            max-height: 200px;
+            min-height: 24px;
+            padding: 0;
+            outline: none;
+        }
+
+        textarea::placeholder {
+            color: #757575;
+        }
+
+        .send-btn {
+            background-color: var(--accent-color);
+            color: var(--bg-base);
+            border: none;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: opacity var(--transition-speed);
+            flex-shrink: 0;
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background-color: var(--border-color);
+        }
+
+        /* Loading Dots */
+        .typing-indicator {
+            display: none;
+            align-items: center;
+            gap: 4px;
+            padding: 10px 0;
+        }
+        .typing-indicator span {
+            width: 6px;
+            height: 6px;
+            background-color: var(--text-secondary);
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+        
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: absolute;
+                z-index: 10;
+                height: 100%;
+                transform: translateX(-100%);
+            }
+            .sidebar.open {
+                transform: translateX(0);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            Recent Chats
+        </div>
+        <div class="history-list" id="history-list">
+            <div class="history-item">Quantum computing explained</div>
+            <div class="history-item">Dinner recipes for tonight</div>
+            <div class="history-item">How to center a div</div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <div class="chat-container" id="chat-container">
+            <div class="message-row ai">
+                <div class="avatar">✨</div>
+                <div class="message-bubble">
+                    Hello! I'm your Universal AI assistant. How can I help you today?
+                </div>
+            </div>
+            </div>
+
+        <div class="input-wrapper">
+            <div class="input-container">
+                <textarea 
+                    id="user-input" 
+                    rows="1" 
+                    placeholder="Enter a prompt here..."
+                    aria-label="Chat input"
+                ></textarea>
+                <button id="send-btn" class="send-btn" aria-label="Send message" disabled>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * Core Application Logic (Vanilla JS)
+         * Architecture: State -> Render -> DOM Manipulation
+         */
+        const App = {
+            init() {
+                this.cacheDOM();
+                this.bindEvents();
+                this.isAITyping = false;
+            },
+
+            cacheDOM() {
+                this.chatContainer = document.getElementById('chat-container');
+                this.userInput = document.getElementById('user-input');
+                this.sendBtn = document.getElementById('send-btn');
+            },
+
+            bindEvents() {
+                // Auto-resize textarea
+                this.userInput.addEventListener('input', () => this.handleInput());
+                
+                // Handle Enter key (Send on Enter, Newline on Shift+Enter)
+                this.userInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        this.handleSend();
+                    }
+                });
+
+                // Button click
+                this.sendBtn.addEventListener('click', () => this.handleSend());
+            },
+
+            handleInput() {
+                // Resize logic
+                this.userInput.style.height = 'auto';
+                this.userInput.style.height = (this.userInput.scrollHeight) + 'px';
+                
+                // Enable/Disable send button
+                this.sendBtn.disabled = this.userInput.value.trim().length === 0;
+            },
+
+            async handleSend() {
+                const text = this.userInput.value.trim();
+                if (!text || this.isAITyping) return;
+
+                // 1. Render User Message
+                this.appendMessage('user', text);
+                
+                // 2. Reset Input
+                this.userInput.value = '';
+                this.userInput.style.height = 'auto';
+                this.sendBtn.disabled = true;
+
+                // 3. Trigger AI Processing State
+                this.isAITyping = true;
+                const typingIndicator = this.appendTypingIndicator();
+                this.scrollToBottom();
+
+                // 4. Simulate Network/AI Latency
+                await this.simulateLatency(1500);
+
+                // 5. Remove indicator and render AI Response
+                typingIndicator.remove();
+                const mockResponse = this.generateMockResponse(text);
+                this.appendMessage('ai', mockResponse);
+                
+                this.isAITyping = false;
+            },
+
+            appendMessage(role, text) {
+                const row = document.createElement('div');
+                row.className = `message-row ${role}`;
+
+                // Security: Create text node to prevent XSS injection
+                const textNode = document.createTextNode(text);
+                
+                let innerHTML = '';
+                if (role === 'ai') {
+                    innerHTML += `<div class="avatar">✨</div>`;
+                }
+
+                row.innerHTML = innerHTML;
+                
+                const bubble = document.createElement('div');
+                bubble.className = 'message-bubble';
+                // For a real app, you'd run `text` through a Markdown parser here
+                // e.g., bubble.innerHTML = marked.parse(text);
+                
+                // Basic vanilla line-break handling:
+                text.split('\n').forEach((line, index) => {
+                    if(index > 0) bubble.appendChild(document.createElement('br'));
+                    bubble.appendChild(document.createTextNode(line));
+                });
+
+                row.appendChild(bubble);
+                this.chatContainer.appendChild(row);
+                this.scrollToBottom();
+            },
+
+            appendTypingIndicator() {
+                const row = document.createElement('div');
+                row.className = `message-row ai`;
+                row.innerHTML = `
+                    <div class="avatar">✨</div>
+                    <div class="message-bubble typing-indicator" style="display: flex;">
+                        <span></span><span></span><span></span>
+                    </div>
+                `;
+                this.chatContainer.appendChild(row);
+                return row;
+            },
+
+            scrollToBottom() {
+                this.chatContainer.scrollTop = this.chatContainer.scrollHeight;
+            },
+
+            simulateLatency(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            },
+
+            generateMockResponse(userText) {
+                // Mock logic to simulate an intelligent response
+                const text = userText.toLowerCase();
+                if (text.includes('hello') || text.includes('hi')) {
+                    return "Hello! How can I assist you today?";
+                } else if (text.includes('code') || text.includes('html')) {
+                    return "I'd be happy to help you with some code! Could you provide more details on what you're trying to build?";
+                }
+                return `That's a great point about "${userText}". As an AI, I process that logically. What else would you like to explore regarding this topic?`;
+            }
+        };
+
+        // Boot up the application
+        document.addEventListener('DOMContentLoaded', () => App.init());
+    </script>
+</body>
+</html>
